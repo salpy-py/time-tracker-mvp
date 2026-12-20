@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS time_segments (
     active_app         TEXT,
     window_title       TEXT,
     active_minutes     SMALLINT NOT NULL CHECK (active_minutes BETWEEN 0 AND 10),
+    duration_minutes SMALLINT NOT NULL DEFAULT 10 CHECK (duration_minutes BETWEEN 1 AND 10),
     minute_activity    JSONB NOT NULL,
     status             TEXT NOT NULL DEFAULT 'valid'
                        CHECK (status IN ('valid', 'deleted_by_user', 'idle_removed')),
