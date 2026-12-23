@@ -22,6 +22,20 @@ class AdminUserCreate(BaseModel):
     full_name: str = Field(min_length=1)
     role: Literal["worker", "manager", "admin"] = "worker"
     timezone: str = "UTC"
+    hourly_rate: Decimal | None = Field(default=None, ge=0)
+
+
+class AdminUserUpdate(BaseModel):
+    full_name: str | None = Field(default=None, min_length=1)
+    email: str | None = Field(default=None, min_length=3)
+    role: Literal["worker", "manager", "admin"] | None = None
+    timezone: str | None = None
+    hourly_rate: Decimal | None = Field(default=None, ge=0)
+    password: str | None = Field(default=None, min_length=8)
+
+
+class UserPayrollUpdate(BaseModel):
+    hourly_rate: Decimal | None = Field(default=None, ge=0)
 
 
 class UserOut(BaseModel):
@@ -30,6 +44,7 @@ class UserOut(BaseModel):
     full_name: str
     role: str
     timezone: str
+    hourly_rate: Decimal | None = None
 
 
 class TokenResponse(BaseModel):
@@ -41,13 +56,13 @@ class TokenResponse(BaseModel):
 class ProjectCreate(BaseModel):
     name: str = Field(min_length=1)
     client_name: str | None = None
-    hourly_rate: Decimal = Decimal("0.00")
+    hourly_rate: Decimal = Field(default=Decimal("0.00"), ge=0)
 
 
 class ProjectUpdate(BaseModel):
     name: str | None = None
     client_name: str | None = None
-    hourly_rate: Decimal | None = None
+    hourly_rate: Decimal | None = Field(default=None, ge=0)
     is_active: bool | None = None
 
 
