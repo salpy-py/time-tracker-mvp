@@ -32,9 +32,25 @@ class ReportSummaryRow(BaseModel):
     billable_amount: Decimal
 
 
-def _resolve_target_user(requested_user_id: UUID | None, current_user: CurrentUser) -> UUID:
+def _get_live_role(db: psycopg.Connection, user_id: UUID) -> str:
+    with db.cursor(row_factory=dict_row) as cur:
+        cur.execute("SELECT role FROM users WHERE id = %s", (str(user_id),))
+        row = cur.fetchone()
+    if not row:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User account not found",
+        )
+    return str(row["role"])
+
+
+def _resolve_target_user(
+    requested_user_id: UUID | None,
+    current_user: CurrentUser,
+    caller_role: str,
+) -> UUID:
     target_id = requested_user_id or current_user.id
-    if target_id != current_user.id and current_user.role not in ("manager", "admin"):
+    if target_id != current_user.id and caller_role not in ("manager", "admin"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Manager or admin role required to inspect another user's diary",
@@ -51,7 +67,8 @@ def get_work_diary(
     db: psycopg.Connection = Depends(get_db),
     storage: ObjectStorage = Depends(get_storage),
 ) -> list[DiarySegmentOut]:
-    target_user_id = _resolve_target_user(user_id, current_user)
+    caller_role = _get_live_role(db, current_user.id)
+    target_user_id = _resolve_target_user(user_id, current_user, caller_role)
     day_start = datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
     day_end = day_start + timedelta(days=1)
 
@@ -164,7 +181,8 @@ def get_report_summary(
     current_user: CurrentUser = Depends(get_current_user),
     db: psycopg.Connection = Depends(get_db),
 ) -> list[ReportSummaryRow]:
-    if user_id is not None and user_id != current_user.id and current_user.role not in ("manager", "admin"):
+    caller_role = _get_live_role(db, current_user.id)
+    if user_id is not None and user_id != current_user.id and caller_role not in ("manager", "admin"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Manager or admin role required to view another user's report",
@@ -172,7 +190,7 @@ def get_report_summary(
 
     effective_user_id = (
         user_id
-        if current_user.role in ("manager", "admin")
+        if caller_role in ("manager", "admin")
         else current_user.id
     )
 
@@ -186,7 +204,7 @@ def get_report_summary(
             u.email AS worker_email,
             p.id AS project_id,
             p.name AS project_name,
-            p.hourly_rate,
+            COALESCE(u.hourly_rate, 0.00) AS hourly_rate,
             COUNT(t.id)::int AS blocks_count,
             COALESCE(SUM(t.duration_minutes), 0)::int AS logged_minutes,
             COALESCE(SUM(LEAST(t.active_minutes, t.duration_minutes)), 0)::int AS active_minutes
@@ -208,7 +226,7 @@ def get_report_summary(
         params.append(str(project_id))
 
     query += """
-        GROUP BY u.id, u.full_name, u.email, p.id, p.name, p.hourly_rate
+        GROUP BY u.id, u.full_name, u.email, u.hourly_rate, p.id, p.name
         ORDER BY u.full_name ASC, p.name ASC
     """
 
@@ -250,7 +268,8 @@ def export_diary_csv(
     current_user: CurrentUser = Depends(get_current_user),
     db: psycopg.Connection = Depends(get_db),
 ) -> StreamingResponse:
-    if user_id is not None and user_id != current_user.id and current_user.role not in ("manager", "admin"):
+    caller_role = _get_live_role(db, current_user.id)
+    if user_id is not None and user_id != current_user.id and caller_role not in ("manager", "admin"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Manager or admin role required to export another user's diary",
@@ -258,7 +277,7 @@ def export_diary_csv(
 
     effective_user_id = (
         user_id
-        if current_user.role in ("manager", "admin")
+        if caller_role in ("manager", "admin")
         else current_user.id
     )
 
@@ -271,7 +290,7 @@ def export_diary_csv(
             u.full_name AS worker_name,
             u.email AS worker_email,
             p.name AS project_name,
-            p.hourly_rate,
+            COALESCE(u.hourly_rate, 0.00) AS hourly_rate,
             t.duration_minutes,
             LEAST(t.active_minutes, t.duration_minutes) AS active_minutes,
             t.active_app,
@@ -310,7 +329,7 @@ def export_diary_csv(
         "Project",
         "Logged Minutes",
         "Active Minutes",
-        "Hourly Rate",
+        "Employee Payrate",
         "Billable Amount",
         "Active App",
         "Window Title",

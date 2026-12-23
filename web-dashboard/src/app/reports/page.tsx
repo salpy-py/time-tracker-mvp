@@ -111,7 +111,7 @@ export default function ReportsPage() {
           <div>
             <h1 className="text-2xl font-bold text-slate-900">Weekly & Billable Reports</h1>
             <p className="text-sm text-slate-500">
-              Aggregated hours, activity levels, and billable totals across selected dates
+              Hours, activity levels, and earnings based strictly on each employee's admin-assigned payrate
             </p>
           </div>
 
@@ -222,7 +222,7 @@ export default function ReportsPage() {
                   <th className="px-4 py-3 text-right">Blocks</th>
                   <th className="px-4 py-3 text-right">Logged Time</th>
                   <th className="px-4 py-3 text-right">Activity</th>
-                  <th className="px-4 py-3 text-right">Hourly Rate</th>
+                  <th className="px-4 py-3 text-right">Employee Payrate</th>
                   <th className="px-4 py-3 text-right">Billable</th>
                 </tr>
               </thead>

@@ -1118,8 +1118,8 @@ class TrackerMainWindow(QMainWindow):
 
         self.project_combo.clear()
         for proj in self.projects:
-            rate = float(proj.get("hourly_rate") or 0)
-            label = f"{proj['name']}  ·  ${rate:.2f}/hr" if rate > 0 else proj["name"]
+            client = (proj.get("client_name") or "").strip()
+            label = f"{proj['name']} — {client}" if client else proj["name"]
             self.project_combo.addItem(label, proj["id"])
         self.toggle_btn.setEnabled(bool(self.projects))
 
