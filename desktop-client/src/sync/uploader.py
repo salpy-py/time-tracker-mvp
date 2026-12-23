@@ -140,3 +140,16 @@ class SyncWorker:
                     continue
 
                 self._stop_event.wait(timeout=self.poll_interval_sec)
+
+        @staticmethod
+        def _put_webp(client: httpx.Client, presigned_url: str, file_path: Path) -> None:
+            data = file_path.read_bytes()
+            res = client.put(
+                presigned_url,
+                content=data,
+                headers={
+                    "Content-Type": "image/webp",
+                    "Content-Length": str(len(data)),
+                },
+            )
+            res.raise_for_status()
